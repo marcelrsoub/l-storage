@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z, ZodDefault } from 'zod';
 import type { StorageSchema, StorageOptions, TypedStorageError, TypedStorage } from './types';
 
 export type { TypedStorage };
@@ -34,22 +34,20 @@ export class TypedStorageImpl<T extends StorageSchema> implements TypedStorage<T
   }
 
   // Helper method to check if a schema has a default value
-  private hasDefaultValue(schema: z.ZodType): boolean {
-    // @ts-ignore - Accessing internal Zod properties
-    return schema._def.defaultValue !== undefined;
+  private hasDefaultValue(schema: z.ZodType): schema is ZodDefault<any> {
+    return schema instanceof ZodDefault;
   }
 
   // Helper method to get the default value from a schema
   private getDefaultValue<K extends keyof T>(schema: T[K]): z.infer<T[K]> | null {
     if (this.hasDefaultValue(schema)) {
-      // @ts-ignore - Accessing internal Zod properties
       const defaultValue = schema._def.defaultValue();
       return defaultValue;
     }
     return null;
   }
 
-  get<K extends keyof T>(key: K): z.infer<T[K]> {
+  get<K extends keyof T>(key: K): z.infer<T[K]> | null {
     const fullKey = this.getFullKey(key);
     const raw = localStorage.getItem(fullKey);
     const schema = this.schemas[key];
@@ -60,7 +58,7 @@ export class TypedStorageImpl<T extends StorageSchema> implements TypedStorage<T
       if (defaultValue !== null) {
         return defaultValue;
       }
-      return null as any; // Maintain backward compatibility
+      return null;
     }
 
     try {
@@ -76,13 +74,13 @@ export class TypedStorageImpl<T extends StorageSchema> implements TypedStorage<T
             'validation'
           );
         }
-        
+
         // If validation fails, try to return the default value
         const defaultValue = this.getDefaultValue(schema);
         if (defaultValue !== null) {
           return defaultValue;
         }
-        return null as any; // Maintain backward compatibility
+        return null;
       }
 
       return result.data;
@@ -95,13 +93,13 @@ export class TypedStorageImpl<T extends StorageSchema> implements TypedStorage<T
           'parsing'
         );
       }
-      
+
       // If parsing fails, try to return the default value
       const defaultValue = this.getDefaultValue(schema);
       if (defaultValue !== null) {
         return defaultValue;
       }
-      return null as any; // Maintain backward compatibility
+      return null;
     }
   }
 
